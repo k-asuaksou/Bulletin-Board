@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>飛鳥荘 情報共有掲示板</title>
+<style>
+  :root{
+    /* ── 配色トークン(他アプリと共通)───────────────
+       生成り(washi) × 藍(indigo) × 朱(hanko vermillion) × 古金(bronze) */
+    --bg:           #efeae0;
+    --bg-soft:      #e6ded0;
+    --surface:      #f8f5ee;
+    --surface-2:    #ece4d2;
+    --ink:          #2b2a28;
+    --ink-soft:     #6b6359;
+    --line:         #d8cdb4;
+    --indigo:       #233e52;
+    --indigo-dark:  #16293a;
+    --indigo-soft:  #3d5b73;
+    --vermillion:   #ab4632;
+    --vermillion-soft: #c97e6b;
+    --gold:         #93783f;
+    --radius-s: 8px;
+    --radius-m: 14px;
+    --radius-l: 22px;
+    --shadow: 0 3px 14px rgba(43,38,32,0.10);
+    --serif: "Hiragino Mincho ProN","YuMincho","Yu Mincho","Noto Serif JP",serif;
+    --sans: "Hiragino Kaku Gothic ProN","Yu Gothic Medium","Yu Gothic","Hiragino Sans",sans-serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    background-image: radial-gradient(rgba(43,38,32,0.025) 1px, transparent 1px);
+    background-size: 9px 9px;
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.6;
+    min-height:100vh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button{ font-family:inherit; }
+  input,textarea{ font-family:inherit; font-size:16px; }
+
+  /* ── ヘッダー(印譜ロゴ)───────────────────── */
+  header.app-header{
+    position:sticky; top:0; z-index:20;
+    background:var(--indigo);
+    color:#f3ecdc;
+    padding:14px 18px 14px;
+    display:flex; align-items:center; gap:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.18);
+  }
+  .hanko{
+    width:42px; height:42px; flex:0 0 auto;
+    border-radius:50%;
+    border:2px solid rgba(243,236,220,.35);
+    background:var(--vermillion);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--serif); font-weight:700; font-size:19px; color:#f3ecdc;
+    box-shadow:0 0 0 3px rgba(243,236,220,.08) inset;
+  }
+  .app-title h1{ margin:0; font-family:var(--serif); font-size:17px; font-weight:700; letter-spacing:.02em; }
+  .app-title p{ margin:2px 0 0; font-size:11.5px; color:#cdbfa0; }
+
+  main{ max-width:560px; margin:0 auto; padding:16px 14px 110px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ── 検索ボックス ───────────────────────── */
+  .search-wrap{ margin-bottom:10px; }
+  .search-box{
+    display:flex; align-items:center; gap:8px;
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-l);
+    padding:10px 14px; box-shadow:var(--shadow);
+  }
+  .search-box svg{ color:var(--ink-soft); flex:0 0 auto; }
+  .search-box input{ flex:1; border:none; background:transparent; outline:none; color:var(--ink); }
+  .search-box input::placeholder{ color:var(--ink-soft); opacity:.7; }
+
+  /* ── フィルターチップ(横スクロール)──────────── */
+  .chip-row{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 12px; scrollbar-width:none; }
+  .chip-row::-webkit-scrollbar{ display:none; }
+  .chip{
+    flex:0 0 auto; padding:7px 14px; border-radius:999px;
+    border:1px solid var(--line); background:var(--surface); color:var(--ink-soft);
+    font-size:13px; cursor:pointer; white-space:nowrap; transition:.15s;
+  }
+  .chip.selected{ background:var(--indigo); border-color:var(--indigo); color:#f3ecdc; }
+  .chip.star.selected{ background:var(--vermillion); border-color:var(--vermillion); color:#fff; }
+
+  .count-line{ font-size:12px; color:var(--ink-soft); margin:2px 4px 10px; }
+
+  .link-btn{
+    background:none; border:none; color:var(--indigo); font-size:12.5px; font-weight:600;
+    cursor:pointer; padding:2px 4px 10px; text-decoration:underline; text-underline-offset:2px;
+  }
+
+  /* ── 見出し ─────────────────────────────── */
+  .group-header{
+    font-family:var(--serif); font-size:13px; font-weight:700; color:var(--indigo);
+    margin:18px 4px 8px; padding-bottom:4px; border-bottom:1px solid var(--line);
+  }
+  .group-header:first-child{ margin-top:2px; }
+  .group-count{ color:var(--ink-soft); font-weight:400; font-size:11.5px; }
+  .pin-header{
+    font-family:var(--serif); font-size:13px; font-weight:700; color:var(--vermillion);
+    margin:2px 4px 8px; padding-bottom:4px; border-bottom:1px solid var(--vermillion-soft);
+  }
+
+  /* ── 投稿カード ───────────────────────────── */
+  .post-card{
+    display:flex; background:var(--surface); border-radius:var(--radius-m);
+    box-shadow:var(--shadow); margin-bottom:9px; overflow:hidden; border:1px solid var(--line);
+  }
+  .post-card .accent{ width:5px; flex:0 0 auto; background:var(--indigo-soft); }
+  .post-card.important .accent{ background:var(--vermillion); }
+  .post-card-body{ flex:1; padding:12px 14px; min-width:0; }
+  .post-card-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; cursor:pointer; }
+  .post-card .ptitle{ font-family:var(--serif); font-size:15.5px; font-weight:700; color:var(--ink); }
+  .post-card .pstar{ color:var(--vermillion); font-size:13px; margin-right:2px; }
+  .post-card .pdept{
+    display:inline-block; font-size:10.5px; color:var(--indigo); background:var(--surface-2);
+    border-radius:6px; padding:1px 7px; margin-top:5px;
+  }
+  .post-card .pmeta{ font-size:12px; color:var(--ink-soft); margin-top:7px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; cursor:pointer; }
+  .post-card .pdeadline{ font-size:11px; border-radius:6px; padding:1px 7px; background:var(--surface-2); color:var(--indigo); font-weight:600; }
+  .post-card .pdeadline.overdue{ background:#f7ece8; color:var(--vermillion); }
+  .post-card .pexcerpt{ font-size:13px; color:var(--ink-soft); margin-top:7px; line-height:1.5; cursor:pointer; }
+  .quick-delete{
+    width:26px; height:26px; border-radius:50%; border:none; flex:0 0 auto;
+    background:var(--surface-2); color:var(--ink-soft);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:13px;
+  }
+
+  /* ── FABボタン ───────────────────────────── */
+  .fab{
+    position:fixed; right:18px; bottom:22px; z-index:30;
+    background:var(--vermillion); color:#fdf8ef; border:none; border-radius:999px;
+    padding:14px 22px; font-size:14.5px; font-weight:700;
+    box-shadow:0 8px 20px rgba(171,70,50,.35);
+    display:flex; align-items:center; gap:7px; cursor:pointer;
+  }
+
+  .empty-state{ text-align:center; padding:50px 20px; color:var(--ink-soft); }
+  .empty-state .big{ font-size:32px; margin-bottom:8px; }
+
+  /* ── フォーム画面 ───────────────────────── */
+  .form-header{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .back-btn{
+    width:34px; height:34px; border-radius:50%; border:1px solid var(--line);
+    background:var(--surface); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; color:var(--ink); flex:0 0 auto; font-size:16px;
+  }
+  .form-header h2{ font-family:var(--serif); font-size:17px; margin:0; }
+
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:6px; }
+  .field label .req{ color:var(--vermillion); margin-left:4px; font-size:11px; }
+  .field input[type=text], .field input[type=date], .field textarea{
+    width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:var(--radius-s);
+    background:var(--surface); color:var(--ink); outline:none;
+  }
+  .field input:focus, .field textarea:focus{ border-color:var(--indigo-soft); }
+  .field textarea{ resize:vertical; min-height:64px; line-height:1.55; }
+  .field textarea#f-body{ min-height:150px; }
+  .field-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .field-hint{ font-size:11.5px; color:var(--ink-soft); margin-top:6px; }
+
+  .toolbar-row{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+
+  /* ── 添付ファイル ───────────────────────── */
+  .field input[type=file]{
+    width:100%; padding:9px 10px; border:1px dashed var(--line); border-radius:var(--radius-s);
+    background:var(--surface); color:var(--ink-soft); font-size:13px;
+  }
+  .file-preview-row{
+    display:flex; align-items:center; gap:8px; margin-top:8px; padding:9px 12px;
+    background:var(--surface-2); border-radius:var(--radius-s); font-size:13px; color:var(--ink);
+  }
+  .file-preview-row .fp-remove{
+    margin-left:auto; background:none; border:none; color:var(--vermillion); cursor:pointer;
+    font-size:12.5px; text-decoration:underline; flex:0 0 auto;
+  }
+  .attach-link{
+    display:inline-flex; align-items:center; gap:6px; color:var(--indigo); font-weight:600;
+    text-decoration:none; border:1px solid var(--indigo-soft); border-radius:999px; padding:7px 14px; font-size:13px;
+  }
+  .pclip{ font-size:11px; color:var(--ink-soft); }
+
+  .toggle-important{
+    display:flex; align-items:center; gap:10px; padding:12px 14px;
+    border:1px solid var(--line); border-radius:var(--radius-s); background:var(--surface); cursor:pointer;
+  }
+  .toggle-important.on{ border-color:var(--vermillion); background:#f7ece8; }
+  .toggle-important .box{
+    width:20px; height:20px; border-radius:5px; border:2px solid var(--ink-soft); flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff;
+  }
+  .toggle-important.on .box{ background:var(--vermillion); border-color:var(--vermillion); }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:12px 18px; border-radius:999px; border:none; cursor:pointer; font-size:14.5px; font-weight:700;
+  }
+  .btn-primary{ background:var(--indigo); color:#f3ecdc; width:100%; }
+  .btn-secondary{ background:var(--surface-2); color:var(--ink); }
+  .btn-danger{ background:transparent; color:var(--vermillion); border:1px solid var(--vermillion-soft); }
+
+  /* ── 詳細画面 ───────────────────────────── */
+  .detail-card{
+    background:var(--surface); border-radius:var(--radius-m); box-shadow:var(--shadow);
+    overflow:hidden; border:1px solid var(--line);
+  }
+  .detail-head{ padding:16px 18px; background:var(--surface-2); }
+  .detail-head .name{ font-family:var(--serif); font-size:19px; font-weight:700; }
+  .detail-head .sub{ font-size:12.5px; color:var(--ink-soft); margin-top:4px; }
+  .detail-row{ padding:13px 18px; border-bottom:1px solid var(--bg-soft); display:flex; gap:14px; }
+  .detail-row:last-child{ border-bottom:none; }
+  .detail-row .k{ width:108px; flex:0 0 auto; font-size:12.5px; color:var(--ink-soft); padding-top:2px; }
+  .detail-row .v{ flex:1; font-size:14.5px; white-space:pre-wrap; word-break:break-word; }
+  .detail-row.alert .v{ color:var(--vermillion); font-weight:600; }
+  .detail-row .v.empty{ color:var(--ink-soft); opacity:.6; }
+  .detail-actions{ display:flex; gap:10px; margin-top:14px; }
+
+  /* ── 部署管理画面 ───────────────────────── */
+  .cat-manage-row{
+    display:flex; align-items:center; gap:10px; background:var(--surface);
+    border:1px solid var(--line); border-radius:var(--radius-s); padding:10px 12px; margin-bottom:8px;
+  }
+  .cat-manage-row input{
+    flex:1; border:none; background:transparent; font-size:14.5px; color:var(--ink); outline:none;
+  }
+  .cat-manage-row.locked input{ color:var(--ink-soft); }
+  .cat-manage-row.locked .lock-note{ font-size:11px; color:var(--ink-soft); white-space:nowrap; }
+  .cat-del{
+    width:28px; height:28px; border-radius:50%; border:none; flex:0 0 auto;
+    background:var(--surface-2); color:var(--ink-soft); cursor:pointer; font-size:13px;
+  }
+
+  /* ── モーダル & トースト ───────────────────── */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(22,21,18,0.45); z-index:50;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .modal-overlay.hidden{ display:none; }
+  .modal-box{
+    background:var(--surface); border-radius:var(--radius-m); padding:22px; max-width:340px; width:100%;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+  }
+  .modal-box p{ margin:0 0 18px; font-size:14.5px; }
+  .modal-actions{ display:flex; gap:10px; }
+  .toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+    background:var(--indigo-dark); color:#f3ecdc; padding:11px 20px; border-radius:99px;
+    font-size:13.5px; z-index:60; box-shadow:0 6px 18px rgba(0,0,0,.3);
+    transition:opacity .25s, transform .25s;
+    pointer-events:none; /* 表示中も背後のボタン操作を妨げないようにする */
+  }
+  .toast.hidden{ opacity:0; transform:translate(-50%,8px); }
+
+  .footnote{ text-align:center; font-size:11px; color:var(--ink-soft); opacity:.7; margin-top:26px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="hanko">飛</div>
+  <div class="app-title">
+    <h1>飛鳥荘 情報共有掲示板</h1>
+    <p>全部署共有ノート</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ════════════ 一覧画面 ════════════ -->
+  <section id="view-list" class="view active">
+    <div class="search-wrap">
+      <div class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="search-input" type="text" placeholder="件名・本文・投稿者・部署で検索" autocomplete="off">
+      </div>
+    </div>
+    <div class="chip-row" id="department-chips"></div>
+    <div class="toolbar-row">
+      <button class="link-btn" id="manage-departments-btn" type="button">⚙ 部署を編集する</button>
+    </div>
+    <div class="count-line" id="count-line"></div>
+    <div id="list-container"></div>
+  </section>
+
+  <!-- ════════════ 新規投稿／編集画面 ════════════ -->
+  <section id="view-form" class="view">
+    <div class="form-header">
+      <button class="back-btn" id="form-back" type="button">←</button>
+      <h2 id="form-title">新規投稿</h2>
+    </div>
+    <form id="post-form">
+      <div class="field">
+        <label>部署<span class="req">必須</span></label>
+        <div class="field-chips" id="department-select"></div>
+      </div>
+      <div class="field">
+        <label>件名<span class="req">必須</span></label>
+        <input type="text" id="f-title" placeholder="例）夏季メニュー変更のお知らせ">
+      </div>
+      <div class="field">
+        <label>投稿者名<span class="req">必須</span></label>
+        <input type="text" id="f-authorName" placeholder="例）伊藤">
+      </div>
+      <div class="field">
+        <label>本文<span class="req">必須</span></label>
+        <textarea id="f-body" placeholder="共有したい内容を入力してください"></textarea>
+      </div>
+      <div class="field">
+        <label>添付ファイル（任意）</label>
+        <input type="file" id="f-file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+        <div class="field-hint" id="file-size-hint"></div>
+        <div id="file-preview"></div>
+      </div>
+      <div class="field">
+        <label>対応期限（任意）</label>
+        <input type="date" id="f-deadline">
+        <div class="field-hint">スタッフに期日までの対応をお願いしたい場合に設定してください</div>
+      </div>
+      <div class="field">
+        <div class="toggle-important" id="toggle-important">
+          <div class="box">📌</div>
+          <div>重要なお知らせとして上部に固定表示する</div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">投稿する</button>
+    </form>
+  </section>
+
+  <!-- ════════════ 詳細画面 ════════════ -->
+  <section id="view-detail" class="view">
+    <div class="form-header">
+      <button class="back-btn" id="detail-back" type="button">←</button>
+      <h2>投稿詳細</h2>
+    </div>
+    <div class="detail-card" id="detail-card"></div>
+    <div class="detail-actions">
+      <button class="btn btn-secondary" id="detail-edit" style="flex:1;">編集する</button>
+      <button class="btn btn-danger" id="detail-delete" style="flex:1;">削除する</button>
+    </div>
+  </section>
+
+  <!-- ════════════ 部署管理画面 ════════════ -->
+  <section id="view-departments" class="view">
+    <div class="form-header">
+      <button class="back-btn" id="departments-back" type="button">←</button>
+      <h2>部署を編集</h2>
+    </div>
+    <div id="department-manage-list"></div>
+    <div class="field" style="margin-top:18px;">
+      <label>新しい部署を追加</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="new-department-input" placeholder="例）仲番・客室係" style="flex:1;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);outline:none;">
+        <button class="btn btn-secondary" id="add-department-btn" type="button">追加</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<button class="fab" id="fab-add" type="button">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  新規投稿
+</button>
+
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal-box">
+    <p id="modal-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="modal-no" style="flex:1;" type="button">キャンセル</button>
+      <button class="btn btn-danger" id="modal-yes" style="flex:1;" type="button">削除する</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<p class="footnote">飛鳥荘 情報共有掲示板 ー 内部業務用ツール</p>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   設定
+   ════════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // Google Apps Script のウェブアプリURLをここに貼り付けると、
+  // 全スタッフ・全端末で共有されるGoogleスプレッドシート保存に切り替わります。
+  // 未設定のままならこの端末のブラウザ内保存のみで動作します。
+  SHEETS_API_URL: ''
+};
+
+const DEFAULT_DEPARTMENTS = ['全社共有','フロント','仲番・客室係','厨房・調理','仕入れ・発注','営業・広報','経理・総務','人事・採用','設備・メンテナンス','その他'];
+const LOCAL_KEY = 'asukaso_bulletin_posts_v1';
+const DEPARTMENT_KEY = 'asukaso_bulletin_departments_v1';
+const FALLBACK_DEPARTMENT = 'その他'; // 削除時の振り分け先。この部署自体は削除不可
+
+const MAX_FILE_SIZE_LOCAL = 1.5 * 1024 * 1024;  // ブラウザ内保存のみの場合の上限(約1.5MB)
+const MAX_FILE_SIZE_SHEETS = 8 * 1024 * 1024;   // Googleスプレッドシート連携時、Driveへ保存する場合の上限(約8MB)
+
+let memoryDepartments = null; // localStorageが使えない環境用のフォールバック
+function loadDepartments(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(DEPARTMENT_KEY) || 'null');
+    if(Array.isArray(saved) && saved.length) return saved;
+  }catch(e){ /* デフォルトにフォールバック */ }
+  return (memoryDepartments && memoryDepartments.length) ? memoryDepartments : [...DEFAULT_DEPARTMENTS];
+}
+function saveDepartments(){
+  memoryDepartments = DEPARTMENTS;
+  try{ localStorage.setItem(DEPARTMENT_KEY, JSON.stringify(DEPARTMENTS)); }
+  catch(e){ console.warn('この環境ではブラウザ内保存が使えないため、部署リストはこのページを開いている間だけ保持されます', e); }
+}
+let DEPARTMENTS = loadDepartments();
+
+/* ════════════════════════════════════════════════════════════
+   DataStore抽象化レイヤー
+   ── 画面側は getAll / add / update / remove の4窓口だけを使う。
+      将来 Supabase 等へ移行する場合も、この内部実装だけを差し替えればよい。
+   ════════════════════════════════════════════════════════════ */
+let memoryPosts = []; // localStorageが使えない環境用のフォールバック(ページを開いている間だけ保持)
+function readLocal(){
+  try{ return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
+  catch(e){ return memoryPosts; }
+}
+function writeLocal(list){
+  memoryPosts = list;
+  try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(list)); }
+  catch(e){ console.warn('この環境ではブラウザ内保存が使えないため、投稿はこのページを開いている間だけ保持されます', e); }
+}
+
+async function postSheets(payload){
+  const res = await fetch(CONFIG.SHEETS_API_URL, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // プリフライト回避のためtext/plainで送信
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+function toBool(v){ return v===true || v==='true' || v==='TRUE' || v===1 || v==='1'; }
+
+const DataStore = {
+  async getAll(){
+    let list;
+    if(CONFIG.SHEETS_API_URL){
+      try{
+        const res = await fetch(CONFIG.SHEETS_API_URL + '?action=getAll');
+        const data = await res.json();
+        list = Array.isArray(data) ? data : (data.notes || []);
+      }catch(e){
+        console.error('スプレッドシート取得エラー', e);
+        list = readLocal();
+      }
+    } else {
+      list = readLocal();
+    }
+    return list.map(p => ({ ...p, important: toBool(p.important), deadline: p.deadline ? String(p.deadline).slice(0,10) : '' }));
+  },
+  async add(post){
+    post.id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+    post.createdAt = new Date().toISOString();
+    post.updatedAt = post.createdAt;
+    if(CONFIG.SHEETS_API_URL){
+      try{
+        const res = await postSheets({ action:'add', note:post });
+        return (res && res.note) ? res.note : post;
+      }catch(e){ console.error(e); }
+    }
+    const all = readLocal(); all.push(post); writeLocal(all);
+    return post;
+  },
+  async update(post){
+    post.updatedAt = new Date().toISOString();
+    if(CONFIG.SHEETS_API_URL){
+      try{
+        const res = await postSheets({ action:'update', note:post });
+        return (res && res.note) ? res.note : post;
+      }catch(e){ console.error(e); }
+    }
+    const all = readLocal();
+    const idx = all.findIndex(n => n.id === post.id);
+    if(idx > -1) all[idx] = post;
+    writeLocal(all);
+    return post;
+  },
+  async remove(id){
+    if(CONFIG.SHEETS_API_URL){
+      try{ await postSheets({ action:'delete', id }); return true; }catch(e){ console.error(e); }
+    }
+    const all = readLocal().filter(n => n.id !== id);
+    writeLocal(all);
+    return true;
+  }
+};
+
+/* ════════════════════════════════════════════════════════════
+   状態
+   ════════════════════════════════════════════════════════════ */
+let allPosts = [];
+let selectedDeptFilter = '全て';
+let starOnlyFilter = false;
+let editingId = null;
+let detailId = null;
+let formDepartment = '';
+let formImportant = false;
+let pendingDeleteId = null;
+let toastTimer = null;
+let pendingFile = null;       // { dataUrl, name, mimeType } 新たに選択されたファイル
+let removeAttachment = false; // 既存の添付ファイルを外すフラグ
+
+/* ════════════════════════════════════════════════════════════
+   ユーティリティ(文字列・日付への防御的変換を徹底)
+   ════════════════════════════════════════════════════════════ */
+function escapeHtml(value){
+  const s = String(value ?? '');
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function excerpt(text, len){
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return s.length > len ? s.slice(0, len) + '…' : s;
+}
+function parseDateOnly(s){
+  const parts = String(s ?? '').slice(0,10).split('-').map(Number);
+  if(parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1]-1, parts[2]);
+}
+function isOverdue(deadline){
+  const d = parseDateOnly(deadline);
+  if(!d) return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return d.getTime() < today.getTime();
+}
+function formatDeadlineBadge(deadline){
+  const d = parseDateOnly(deadline);
+  if(!d) return '';
+  return (d.getMonth()+1) + '/' + d.getDate() + ' 期限';
+}
+function dateKey(iso){
+  const d = new Date(iso);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function formatDateHeading(iso){
+  const date = new Date(iso);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round((today - target) / 86400000);
+  const md = (date.getMonth()+1) + '月' + date.getDate() + '日';
+  const wd = ['日','月','火','水','木','金','土'][date.getDay()];
+  if(diffDays === 0) return '今日・' + md + '(' + wd + ')';
+  if(diffDays === 1) return '昨日・' + md + '(' + wd + ')';
+  return md + '(' + wd + ')';
+}
+function formatTime(iso){
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function matchesSearch(p, q){
+  if(!q) return true;
+  const hay = [p.title, p.body, p.authorName, p.department].map(x => String(x ?? '').toLowerCase()).join(' ');
+  return hay.includes(String(q).toLowerCase());
+}
+function readFileAsDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+function formatFileSize(bytes){
+  if(bytes < 1024) return bytes + 'B';
+  if(bytes < 1024*1024) return (bytes/1024).toFixed(0) + 'KB';
+  return (bytes/1024/1024).toFixed(1) + 'MB';
+}
+function showView(id){
+  document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === id));
+  // 「＋新規投稿」ボタンは一覧画面以外では非表示にする。
+  // これを常時表示にしていると、フォーム下部の「投稿する」ボタン(横幅100%)の
+  // 右端あたりに固定表示のFABが重なり、誤ってFABをタップしてしまうと
+  // 何のエラーも出ずにフォームが新規状態にリセットされる(=投稿できないように見える)。
+  document.getElementById('fab-add').style.display = (id === 'view-list') ? 'flex' : 'none';
+  window.scrollTo(0, 0);
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
+}
+
+/* ════════════════════════════════════════════════════════════
+   一覧画面
+   ════════════════════════════════════════════════════════════ */
+function renderDepartmentChips(){
+  const wrap = document.getElementById('department-chips');
+  const depts = ['全て', ...DEPARTMENTS];
+  wrap.innerHTML = depts.map(d =>
+    `<button class="chip ${d===selectedDeptFilter?'selected':''}" data-dept="${escapeHtml(d)}" type="button">${escapeHtml(d)}</button>`
+  ).join('') + `<button class="chip star ${starOnlyFilter?'selected':''}" id="chip-star-filter" type="button">📌 重要のみ</button>`;
+
+  wrap.querySelectorAll('button[data-dept]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedDeptFilter = btn.dataset.dept;
+      renderDepartmentChips();
+      renderList();
+    });
+  });
+  document.getElementById('chip-star-filter').addEventListener('click', () => {
+    starOnlyFilter = !starOnlyFilter;
+    renderDepartmentChips();
+    renderList();
+  });
+}
+
+function renderCard(p){
+  const deadlineBadge = p.deadline
+    ? `<span class="pdeadline ${isOverdue(p.deadline)?'overdue':''}">${isOverdue(p.deadline)?'⚠ ':''}${formatDeadlineBadge(p.deadline)}</span>`
+    : '';
+  const clipBadge = p.fileName ? `<span class="pclip">📎 添付あり</span>` : '';
+  return `
+  <div class="post-card ${p.important?'important':''}">
+    <div class="accent"></div>
+    <div class="post-card-body">
+      <div class="post-card-top" data-id="${p.id}">
+        <div>
+          <span class="ptitle">${p.important?'<span class="pstar">📌</span>':''}${escapeHtml(p.title)}</span>
+          <div class="pdept">${escapeHtml(p.department || 'その他')}</div>
+        </div>
+        <button class="quick-delete" data-id="${p.id}" type="button" title="削除">✕</button>
+      </div>
+      <div class="pmeta" data-id="${p.id}">
+        <span>${formatTime(p.createdAt)}・${escapeHtml(p.authorName)}</span>
+        ${deadlineBadge}
+        ${clipBadge}
+      </div>
+      <div class="pexcerpt" data-id="${p.id}">${escapeHtml(excerpt(p.body, 64))}</div>
+    </div>
+  </div>`;
+}
+
+function renderList(){
+  const q = document.getElementById('search-input').value.trim();
+  let items = allPosts.filter(p => matchesSearch(p, q));
+  if(selectedDeptFilter !== '全て') items = items.filter(p => (p.department || 'その他') === selectedDeptFilter);
+  if(starOnlyFilter) items = items.filter(p => p.important);
+
+  document.getElementById('count-line').textContent = `全 ${items.length} 件`;
+  const container = document.getElementById('list-container');
+
+  if(items.length === 0){
+    container.innerHTML = `<div class="empty-state"><div class="big">📋</div><p>該当する投稿が見つかりません。<br>右下の「＋新規投稿」から共有してください。</p></div>`;
+    return;
+  }
+
+  const pinned = items.filter(p => p.important).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const regular = items.filter(p => !p.important);
+
+  const groups = {};
+  regular.forEach(p => { const k = dateKey(p.createdAt); (groups[k] = groups[k] || []).push(p); });
+  Object.values(groups).forEach(arr => arr.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+  const orderedKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+  let html = '';
+  if(pinned.length){
+    html += `<div class="pin-header">📌 重要なお知らせ</div>${pinned.map(renderCard).join('')}`;
+  }
+  html += orderedKeys.map(k => `
+    <div class="group-header">${formatDateHeading(groups[k][0].createdAt)} <span class="group-count">(${groups[k].length})</span></div>
+    ${groups[k].map(renderCard).join('')}
+  `).join('');
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('.post-card-top, .pmeta, .pexcerpt').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if(e.target.closest('.quick-delete')) return;
+      openDetail(el.dataset.id);
+    });
+  });
+  container.querySelectorAll('.quick-delete').forEach(el => {
+    el.addEventListener('click', (e) => { e.stopPropagation(); confirmDeleteFlow(el.dataset.id); });
+  });
+}
+
+async function refreshAndRenderList(){
+  document.getElementById('list-container').innerHTML =
+    '<p style="text-align:center;color:var(--ink-soft);padding:30px 0;">読み込み中…</p>';
+  allPosts = await DataStore.getAll();
+  renderList();
+}
+
+document.getElementById('search-input').addEventListener('input', renderList);
+document.getElementById('fab-add').addEventListener('click', () => openNewForm());
+
+/* ════════════════════════════════════════════════════════════
+   詳細画面
+   ════════════════════════════════════════════════════════════ */
+function openDetail(id){
+  const p = allPosts.find(x => x.id === id);
+  if(!p) return;
+  detailId = id;
+
+  const deadlineHtml = p.deadline
+    ? `<div class="detail-row ${isOverdue(p.deadline)?'alert':''}">
+        <div class="k">対応期限</div>
+        <div class="v">${isOverdue(p.deadline)?'⚠ 期限超過　':''}${escapeHtml(p.deadline)}</div>
+      </div>`
+    : `<div class="detail-row"><div class="k">対応期限</div><div class="v empty">設定なし</div></div>`;
+
+  const attachmentHtml = p.fileUrl
+    ? `<div class="detail-row">
+        <div class="k">添付ファイル</div>
+        <div class="v"><a class="attach-link" href="${escapeHtml(p.fileUrl)}" target="_blank" rel="noopener">📎 ${escapeHtml(p.fileName || '開く')}</a></div>
+      </div>`
+    : '';
+
+  document.getElementById('detail-card').innerHTML = `
+    <div class="detail-head">
+      <div class="name">${p.important ? '📌 ' : ''}${escapeHtml(p.title)}</div>
+      <div class="sub">${escapeHtml(p.department || 'その他')}・${escapeHtml(p.authorName)}　${new Date(p.createdAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div>
+    </div>
+    ${deadlineHtml}
+    ${attachmentHtml}
+    <div class="detail-row"><div class="k">本文</div><div class="v">${escapeHtml(p.body)}</div></div>
+  `;
+  showView('view-detail');
+}
+
+document.getElementById('detail-back').addEventListener('click', () => showView('view-list'));
+document.getElementById('detail-edit').addEventListener('click', () => { if(detailId) openEditForm(detailId); });
+document.getElementById('detail-delete').addEventListener('click', () => { if(detailId) confirmDeleteFlow(detailId); });
+
+/* ════════════════════════════════════════════════════════════
+   削除確認モーダル(投稿・部署の両方で共用)
+   ── window.confirm()は使わない。Claudeのアーティファクト プレビューのような
+      サンドボックス化された環境ではネイティブのconfirm/alertダイアログが
+      ブロックされ、何も起きないまま削除できなくなるため。
+   ════════════════════════════════════════════════════════════ */
+let pendingDeleteDept = null;
+
+function confirmDeleteFlow(id){
+  pendingDeleteId = id;
+  pendingDeleteDept = null;
+  const p = allPosts.find(x => x.id === id);
+  document.getElementById('modal-text').textContent =
+    `「${p ? p.title : 'この投稿'}」を削除しますか？この操作は取り消せません。`;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function confirmDeleteDeptFlow(dept){
+  pendingDeleteDept = dept;
+  pendingDeleteId = null;
+  const count = allPosts.filter(p => (p.department || FALLBACK_DEPARTMENT) === dept).length;
+  document.getElementById('modal-text').textContent = count > 0
+    ? `「${dept}」を削除しますか？この部署の投稿${count}件は「${FALLBACK_DEPARTMENT}」に変更されます。`
+    : `「${dept}」を削除しますか？`;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+document.getElementById('modal-no').addEventListener('click', () => {
+  pendingDeleteId = null;
+  pendingDeleteDept = null;
+  document.getElementById('modal-overlay').classList.add('hidden');
+});
+
+document.getElementById('modal-yes').addEventListener('click', async () => {
+  document.getElementById('modal-overlay').classList.add('hidden');
+
+  if(pendingDeleteDept){
+    const dept = pendingDeleteDept;
+    pendingDeleteDept = null;
+    try{
+      DEPARTMENTS = DEPARTMENTS.filter(d => d !== dept);
+      saveDepartments();
+      await renameDepartmentInPosts(dept, FALLBACK_DEPARTMENT);
+      if(selectedDeptFilter === dept) selectedDeptFilter = '全て';
+      showToast('削除しました');
+      renderDepartmentManageList();
+      renderDepartmentChips();
+      renderList();
+    }catch(err){
+      console.error(err);
+      showToast('削除に失敗しました');
+    }
+    return;
+  }
+
+  if(!pendingDeleteId) return;
+  const id = pendingDeleteId;
+  pendingDeleteId = null;
+  try{
+    await DataStore.remove(id);
+    showToast('削除しました');
+    await refreshAndRenderList();
+    if(detailId === id){ detailId = null; showView('view-list'); }
+  }catch(err){
+    console.error(err);
+    showToast('削除に失敗しました');
+  }
+});
+
+/* ════════════════════════════════════════════════════════════
+   新規投稿／編集フォーム
+   ════════════════════════════════════════════════════════════ */
+function renderDepartmentSelectChips(){
+  const wrap = document.getElementById('department-select');
+  wrap.innerHTML = DEPARTMENTS.map(d =>
+    `<button type="button" class="chip ${formDepartment===d?'selected':''}" data-dept="${escapeHtml(d)}">${escapeHtml(d)}</button>`
+  ).join('');
+  wrap.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => { formDepartment = btn.dataset.dept; renderDepartmentSelectChips(); });
+  });
+}
+document.getElementById('toggle-important').addEventListener('click', () => {
+  formImportant = !formImportant;
+  document.getElementById('toggle-important').classList.toggle('on', formImportant);
+});
+
+function renderFilePreview(){
+  const wrap = document.getElementById('file-preview');
+  if(pendingFile){
+    wrap.innerHTML = `<div class="file-preview-row">📎 ${escapeHtml(pendingFile.name)}<button type="button" class="fp-remove" id="fp-remove-btn">取り消す</button></div>`;
+    document.getElementById('fp-remove-btn').addEventListener('click', () => {
+      pendingFile = null;
+      document.getElementById('f-file').value = '';
+      renderFilePreview();
+    });
+    return;
+  }
+  const existing = editingId ? allPosts.find(x => x.id === editingId) : null;
+  if(existing && existing.fileName && !removeAttachment){
+    wrap.innerHTML = `<div class="file-preview-row">📎 ${escapeHtml(existing.fileName)}<button type="button" class="fp-remove" id="fp-remove-btn">添付を外す</button></div>`;
+    document.getElementById('fp-remove-btn').addEventListener('click', () => {
+      removeAttachment = true;
+      renderFilePreview();
+    });
+    return;
+  }
+  wrap.innerHTML = '';
+}
+
+document.getElementById('f-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const maxSize = CONFIG.SHEETS_API_URL ? MAX_FILE_SIZE_SHEETS : MAX_FILE_SIZE_LOCAL;
+  if(file.size > maxSize){
+    showToast(`ファイルが大きすぎます（上限 ${formatFileSize(maxSize)}）`);
+    e.target.value = '';
+    return;
+  }
+  try{
+    const dataUrl = await readFileAsDataUrl(file);
+    pendingFile = { dataUrl, name: file.name, mimeType: file.type || 'application/octet-stream' };
+    removeAttachment = false;
+    renderFilePreview();
+  }catch(err){
+    showToast('ファイルの読み込みに失敗しました');
+  }
+});
+
+function clearFormFields(){
+  ['title','authorName','body','deadline'].forEach(f => { document.getElementById('f-' + f).value = ''; });
+  document.getElementById('f-file').value = '';
+  pendingFile = null;
+  removeAttachment = false;
+}
+
+function openNewForm(){
+  editingId = null;
+  formDepartment = DEPARTMENTS[0];
+  formImportant = false;
+  document.getElementById('form-title').textContent = '新規投稿';
+  clearFormFields();
+  document.getElementById('toggle-important').classList.remove('on');
+  renderDepartmentSelectChips();
+  renderFilePreview();
+  showView('view-form');
+}
+
+function openEditForm(id){
+  const p = allPosts.find(x => x.id === id);
+  if(!p) return;
+  editingId = id;
+  formDepartment = p.department || DEPARTMENTS[0];
+  formImportant = !!p.important;
+  pendingFile = null;
+  removeAttachment = false;
+  document.getElementById('f-file').value = '';
+
+  document.getElementById('form-title').textContent = '編集する';
+  document.getElementById('f-title').value = p.title || '';
+  document.getElementById('f-authorName').value = p.authorName || '';
+  document.getElementById('f-body').value = p.body || '';
+  document.getElementById('f-deadline').value = p.deadline || '';
+  document.getElementById('toggle-important').classList.toggle('on', formImportant);
+
+  renderDepartmentSelectChips();
+  renderFilePreview();
+  showView('view-form');
+}
+
+document.getElementById('form-back').addEventListener('click', () => {
+  showView(editingId ? 'view-detail' : 'view-list');
+});
+
+document.getElementById('post-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  console.log('[掲示板] 投稿フォームの送信を検知しました');
+  const title = document.getElementById('f-title').value.trim();
+  const authorName = document.getElementById('f-authorName').value.trim();
+  const body = document.getElementById('f-body').value.trim();
+  if(!formDepartment){ showToast('部署を選択してください'); console.log('[掲示板] 中断: 部署未選択'); return; }
+  if(!title){ showToast('件名を入力してください'); console.log('[掲示板] 中断: 件名未入力'); return; }
+  if(!authorName){ showToast('投稿者名を入力してください'); console.log('[掲示板] 中断: 投稿者名未入力'); return; }
+  if(!body){ showToast('本文を入力してください'); console.log('[掲示板] 中断: 本文未入力'); return; }
+  console.log('[掲示板] 入力チェックOK。保存処理を開始します');
+
+  const payload = {
+    department: formDepartment,
+    title,
+    authorName,
+    body,
+    deadline: document.getElementById('f-deadline').value.trim(),
+    important: formImportant
+  };
+
+  // 添付ファイルの扱い
+  const existingPost = editingId ? allPosts.find(x => x.id === editingId) : null;
+  if(removeAttachment){
+    payload.fileUrl = ''; payload.fileName = ''; payload.fileMimeType = ''; payload.fileId = '';
+  } else if(pendingFile){
+    if(CONFIG.SHEETS_API_URL){
+      // Apps Script側でGoogle Driveへ保存し、fileUrl等を解決してもらう
+      payload.newFileData = pendingFile.dataUrl;
+      payload.newFileName = pendingFile.name;
+      payload.newFileMimeType = pendingFile.mimeType;
+      if(existingPost) payload.fileId = existingPost.fileId || '';
+    } else {
+      // ブラウザ内保存のみの場合はデータURLをそのまま保存
+      payload.fileUrl = pendingFile.dataUrl;
+      payload.fileName = pendingFile.name;
+      payload.fileMimeType = pendingFile.mimeType;
+      payload.fileId = '';
+    }
+  } else if(existingPost){
+    payload.fileUrl = existingPost.fileUrl || '';
+    payload.fileName = existingPost.fileName || '';
+    payload.fileMimeType = existingPost.fileMimeType || '';
+    payload.fileId = existingPost.fileId || '';
+  }
+
+  let savedId = editingId;
+  try{
+    if(editingId){
+      payload.id = editingId;
+      await DataStore.update(payload);
+      showToast('更新しました');
+    } else {
+      const saved = await DataStore.add(payload);
+      savedId = saved && saved.id;
+      showToast('投稿しました');
+    }
+    console.log('[掲示板] 保存完了。id=', savedId);
+    pendingFile = null;
+    removeAttachment = false;
+    await refreshAndRenderList();
+    showView('view-list');
+  }catch(err){
+    console.error('[掲示板] 保存処理でエラーが発生しました', err);
+    showToast('保存に失敗しました。もう一度お試しください。');
+  }
+});
+
+/* ════════════════════════════════════════════════════════════
+   部署管理画面(追加・名称変更・削除)
+   ════════════════════════════════════════════════════════════ */
+async function renameDepartmentInPosts(oldName, newName){
+  const targets = allPosts.filter(p => (p.department || FALLBACK_DEPARTMENT) === oldName);
+  for(const p of targets){
+    p.department = newName;
+    await DataStore.update(p);
+  }
+  allPosts = await DataStore.getAll();
+}
+
+function renderDepartmentManageList(){
+  const wrap = document.getElementById('department-manage-list');
+  wrap.innerHTML = DEPARTMENTS.map((d, i) => `
+    <div class="cat-manage-row ${d === FALLBACK_DEPARTMENT ? 'locked' : ''}">
+      <input type="text" value="${escapeHtml(d)}" data-index="${i}" data-original="${escapeHtml(d)}" ${d === FALLBACK_DEPARTMENT ? 'disabled' : ''}>
+      ${d === FALLBACK_DEPARTMENT
+        ? '<span class="lock-note">削除不可（既定の分類）</span>'
+        : `<button class="cat-del" data-dept="${escapeHtml(d)}" type="button" title="削除">✕</button>`}
+    </div>
+  `).join('');
+
+  wrap.querySelectorAll('input[data-index]').forEach(input => {
+    input.addEventListener('change', async () => {
+      const oldName = input.dataset.original;
+      const newName = input.value.trim();
+      if(!newName){ showToast('部署名を入力してください'); input.value = oldName; return; }
+      if(newName === oldName) return;
+      if(DEPARTMENTS.includes(newName)){ showToast('同じ名前の部署が既にあります'); input.value = oldName; return; }
+      try{
+        DEPARTMENTS[DEPARTMENTS.indexOf(oldName)] = newName;
+        saveDepartments();
+        await renameDepartmentInPosts(oldName, newName);
+        if(selectedDeptFilter === oldName) selectedDeptFilter = newName;
+        showToast('部署名を変更しました');
+        renderDepartmentManageList();
+        renderDepartmentChips();
+        renderList();
+      }catch(err){
+        console.error(err);
+        showToast('変更に失敗しました');
+      }
+    });
+  });
+
+  wrap.querySelectorAll('.cat-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      confirmDeleteDeptFlow(btn.dataset.dept);
+    });
+  });
+}
+
+document.getElementById('add-department-btn').addEventListener('click', () => {
+  const input = document.getElementById('new-department-input');
+  const name = input.value.trim();
+  if(!name){ showToast('部署名を入力してください'); return; }
+  if(DEPARTMENTS.includes(name)){ showToast('同じ名前の部署が既にあります'); return; }
+  DEPARTMENTS.splice(DEPARTMENTS.length - 1, 0, name); // 「その他」の手前に追加
+  saveDepartments();
+  input.value = '';
+  renderDepartmentManageList();
+  renderDepartmentChips();
+  showToast('追加しました');
+});
+
+document.getElementById('manage-departments-btn').addEventListener('click', () => {
+  renderDepartmentManageList();
+  showView('view-departments');
+});
+document.getElementById('departments-back').addEventListener('click', () => showView('view-list'));
+
+document.getElementById('file-size-hint').textContent =
+  '画像・PDF・Office文書など。上限: ' + formatFileSize(CONFIG.SHEETS_API_URL ? MAX_FILE_SIZE_SHEETS : MAX_FILE_SIZE_LOCAL) +
+  (CONFIG.SHEETS_API_URL ? '' : '（Googleスプレッドシート連携で上限が大きくなります）');
+
+/* ════════════════════════════════════════════════════════════
+   起動
+   ════════════════════════════════════════════════════════════ */
+renderDepartmentChips();
+refreshAndRenderList();
+console.log('[掲示板] 初期化完了。バージョン: FAB非表示修正+診断ログ版');
+</script>
+</body>
+</html>
